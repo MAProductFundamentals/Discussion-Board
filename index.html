@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Discussion Board</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+/* ── Reset & base ─────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:-apple-system,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.5;color:#1F2937;background:#F3F6FA}
+
+:root{
+  --brand:#1A3557;
+  --mid:#2563A8;
+  --teal:#0D7E7E;
+  --amber:#F59E0B;
+  --amber-bg:#FFFBEB;
+  --green:#16A34A;
+  --green-bg:#F0FDF4;
+  --border:#E2E8F0;
+  --muted:#6B7280;
+  --card:#FFFFFF;
+  --bg:#F3F6FA;
+  --red:#DC2626;
+  --red-bg:#FEF2F2;
+}
+
+/* ── Layout ───────────────────────────────────────────────────────── */
+.board{max-width:780px;margin:0 auto;padding:0 0 40px}
+
+/* ── Header ───────────────────────────────────────────────────────── */
+.board-hd{background:var(--brand);padding:18px 24px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:50}
+.board-hd-left h1{font-size:17px;font-weight:700;color:#fff;margin-bottom:2px}
+.board-hd-left p{font-size:12px;color:#93C5FD}
+.instructor-btn{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:12px;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer;transition:all .15s;font-family:inherit}
+.instructor-btn:hover{background:rgba(255,255,255,.22)}
+.instructor-btn.active{background:var(--amber);border-color:var(--amber);color:#1C1917}
+
+/* ── Demo banner ──────────────────────────────────────────────────── */
+.demo-banner{background:#1e3a5f;padding:10px 24px;display:flex;align-items:center;gap:8px;font-size:12px;color:#93C5FD}
+.demo-banner strong{color:#FDE68A}
+
+/* ── Post form ────────────────────────────────────────────────────── */
+.form-wrap{padding:20px 20px 0}
+.form-card{background:var(--card);border-radius:12px;border:1px solid var(--border);overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.form-hd{padding:14px 18px 0;font-size:13px;font-weight:700;color:var(--brand)}
+.form-body{padding:14px 18px 18px;display:flex;flex-direction:column;gap:10px}
+.form-row{display:flex;gap:10px}
+.input{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;color:#1F2937;transition:border-color .15s;background:#fff}
+.input:focus{outline:none;border-color:var(--mid)}
+.input::placeholder{color:#9CA3AF}
+textarea.input{resize:vertical;min-height:90px;max-height:200px}
+.form-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.char-count{font-size:12px;color:var(--muted)}
+.char-count.warn{color:var(--red)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;border:none;transition:all .15s}
+.btn-post{background:var(--mid);color:#fff}
+.btn-post:hover{background:#1D4ED8}
+.btn-post:disabled{opacity:.5;cursor:not-allowed}
+.instructor-active-pill{background:var(--amber-bg);border:1px solid #FDE68A;color:#92400E;font-size:12px;font-weight:600;padding:4px 10px;border-radius:100px}
+
+/* ── Posts area ───────────────────────────────────────────────────── */
+.posts-wrap{padding:16px 20px 0}
+.posts-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.posts-count{font-size:13px;font-weight:700;color:var(--brand)}
+.refresh-btn{display:flex;align-items:center;gap:5px;background:none;border:1px solid var(--border);color:var(--muted);font-size:12px;padding:5px 11px;border-radius:6px;cursor:pointer;font-family:inherit;transition:all .15s}
+.refresh-btn:hover{border-color:var(--mid);color:var(--mid)}
+.refresh-btn.spinning svg{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Post card ────────────────────────────────────────────────────── */
+.post-card{background:var(--card);border-radius:12px;border:1px solid var(--border);margin-bottom:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.05);animation:fadeUp .2s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.post-main{padding:16px 18px}
+.post-header{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px}
+.avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;background:var(--mid)}
+.avatar.inst{background:linear-gradient(135deg,#B45309,#D97706)}
+.post-meta{flex:1}
+.post-name{font-size:14px;font-weight:700;color:#111827}
+.post-time{font-size:12px;color:var(--muted);margin-top:1px}
+.post-content{font-size:14px;color:#374151;line-height:1.65;padding-left:50px}
+.post-actions{display:flex;align-items:center;gap:12px;padding:10px 18px 10px 50px;border-top:1px solid #F1F5F9;margin-top:10px}
+.action-btn{background:none;border:none;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:4px;padding:0;font-family:inherit;transition:color .15s}
+.action-btn:hover{color:var(--mid)}
+.reply-count{font-size:12px;color:var(--muted)}
+
+/* ── Replies ──────────────────────────────────────────────────────── */
+.replies-wrap{background:#F8FAFC;border-top:1px solid var(--border)}
+.reply-item{padding:14px 18px 14px 22px;border-bottom:1px solid #F1F5F9;display:flex;gap:10px}
+.reply-item:last-child{border-bottom:none}
+.reply-avatar{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;background:#64748B}
+.reply-avatar.inst{background:linear-gradient(135deg,#B45309,#D97706)}
+.reply-body{flex:1}
+.reply-header{display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap}
+.reply-name{font-size:13px;font-weight:700;color:#111827}
+.reply-time{font-size:11px;color:var(--muted)}
+.inst-badge{background:var(--amber);color:#1C1917;font-size:10px;font-weight:700;letter-spacing:.5px;padding:2px 7px;border-radius:100px}
+.reply-content{font-size:13px;color:#374151;line-height:1.6}
+
+/* ── Inline reply form ────────────────────────────────────────────── */
+.reply-form-wrap{padding:12px 18px 14px;border-top:1px solid #E2E8F0;background:#F8FAFC}
+.reply-form-inner{display:flex;gap:8px;align-items:flex-start}
+.reply-input{flex:1;padding:9px 13px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;resize:none;min-height:70px;max-height:140px;background:#fff;transition:border-color .15s}
+.reply-input:focus{outline:none;border-color:var(--mid)}
+.reply-submit{background:var(--mid);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;align-self:flex-end;transition:background .15s}
+.reply-submit:hover{background:#1D4ED8}
+.reply-submit:disabled{opacity:.5;cursor:not-allowed}
+.reply-cancel{background:none;border:none;font-size:12px;color:var(--muted);cursor:pointer;font-family:inherit;margin-top:6px;display:block}
+.reply-cancel:hover{color:var(--red)}
+
+/* ── Empty & loading states ───────────────────────────────────────── */
+.empty-state{text-align:center;padding:48px 24px;color:var(--muted)}
+.empty-state .empty-icon{font-size:40px;margin-bottom:12px;opacity:.5}
+.empty-state p{font-size:14px}
+.loading-state{text-align:center;padding:40px;color:var(--muted);font-size:14px}
+.dot-pulse{display:inline-flex;gap:4px;margin-top:12px}
+.dot-pulse span{width:7px;height:7px;border-radius:50%;background:var(--mid);animation:pulse 1.2s ease-in-out infinite}
+.dot-pulse span:nth-child(2){animation-delay:.2s}
+.dot-pulse span:nth-child(3){animation-delay:.4s}
+@keyframes pulse{0%,80%,100%{opacity:.2;transform:scale(.85)}40%{opacity:1;transform:scale(1)}}
+
+/* ── Error state ─────────────────────────────────────────────────── */
+.error-card{background:var(--red-bg);border:1px solid #FCA5A5;border-radius:10px;padding:16px 18px;font-size:13px;color:var(--red);margin-bottom:12px}
+
+/* ── PIN modal ────────────────────────────────────────────────────── */
+.modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-box{background:#fff;border-radius:16px;width:100%;max-width:360px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.25);animation:modalUp .25s ease}
+@keyframes modalUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.modal-hd{background:var(--brand);padding:16px 20px}
+.modal-hd h3{color:#fff;font-size:15px;font-weight:700}
+.modal-hd p{color:#93C5FD;font-size:12px;margin-top:2px}
+.modal-body{padding:20px}
+.modal-body label{display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px}
+.pin-input{width:100%;padding:11px 14px;border:2px solid var(--border);border-radius:8px;font-size:18px;letter-spacing:6px;text-align:center;font-family:monospace;transition:border-color .15s}
+.pin-input:focus{outline:none;border-color:var(--mid)}
+.pin-input.shake{animation:shake .3s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.pin-error{color:var(--red);font-size:12px;margin-top:6px;display:none}
+.modal-footer{padding:0 20px 20px;display:flex;gap:8px}
+.btn-confirm{flex:1;background:var(--mid);color:#fff;border:none;padding:11px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+.btn-confirm:hover{background:#1D4ED8}
+.btn-cancel{background:#F1F5F9;color:#374151;border:none;padding:11px 16px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+.btn-cancel:hover{background:#E2E8F0}
+
+/* ── Toast ────────────────────────────────────────────────────────── */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1F2937;color:#fff;padding:10px 20px;border-radius:100px;font-size:13px;font-weight:600;z-index:999;animation:toastIn .25s ease;pointer-events:none}
+.toast.success{background:var(--green)}
+.toast.error{background:var(--red)}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+@media(max-width:520px){
+  .board-hd{padding:14px 16px}
+  .form-wrap,.posts-wrap{padding-left:12px;padding-right:12px}
+  .form-row{flex-direction:column}
+  .post-content,.post-actions{padding-left:0;padding-left:0}
+  .post-content{padding-left:0}
+  .post-header{flex-direction:row}
+}
+</style>
+</head>
+<body>
+
+<div class="board">
+
+  <!-- Header -->
+  <div class="board-hd">
+    <div class="board-hd-left">
+      <h1 id="boardTitle">Discussion Board</h1>
+      <p id="boardSubtitle">Share your thoughts, questions and insights</p>
+    </div>
+    <button class="instructor-btn" id="instructorBtn" onclick="openPinModal()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      Instructor Mode
+    </button>
+  </div>
+
+  <!-- Demo banner (shown when DEMO_MODE is true) -->
+  <div class="demo-banner" id="demoBanner" style="display:none">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span><strong>Preview mode</strong> — showing sample posts. Connect JSONBin.io to go live.</span>
+  </div>
+
+  <!-- Post form -->
+  <div class="form-wrap">
+    <div class="form-card">
+      <div class="form-hd">Share your thoughts or ask a question</div>
+      <div class="form-body">
+        <div class="form-row">
+          <input type="text" class="input" id="nameInput" placeholder="Your name" maxlength="60" style="flex:1">
+          <div id="instructorPill" style="display:none;align-items:center">
+            <span class="instructor-active-pill">🏫 Posting as Instructor</span>
+          </div>
+        </div>
+        <textarea class="input" id="postInput" placeholder="Type your post here..." maxlength="1000"></textarea>
+        <div class="form-footer">
+          <span class="char-count" id="charCount">0 / 1000</span>
+          <button class="btn btn-post" id="submitBtn" onclick="submitPost()" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            Post
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Posts area -->
+  <div class="posts-wrap">
+    <div class="posts-meta">
+      <span class="posts-count" id="postsCount"></span>
+      <button class="refresh-btn" id="refreshBtn" onclick="loadPosts()">
+        <svg id="refreshIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+    </div>
+    <div id="postsContainer"></div>
+  </div>
+
+</div>
+
+<!-- PIN Modal -->
+<div class="modal-overlay" id="pinModal" style="display:none">
+  <div class="modal-box">
+    <div class="modal-hd">
+      <h3>Instructor Access</h3>
+      <p>Enter your PIN to post as Instructor</p>
+    </div>
+    <div class="modal-body">
+      <label for="pinInput">PIN</label>
+      <input type="password" class="pin-input" id="pinInput" maxlength="8" placeholder="••••" oninput="clearPinError()">
+      <div class="pin-error" id="pinError">Incorrect PIN — please try again.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closePinModal()">Cancel</button>
+      <button class="btn-confirm" onclick="verifyPin()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   CONFIGURATION — fill these in after setup
+════════════════════════════════════════════════════════ */
+const CONFIG = {
+  // ── JSONBin.io (your database) ───────────────────────
+  // Get these from jsonbin.io after creating a free account and bin
+  JSONBIN_BIN_ID:  '6a336ae1f5f4af5e29062538',
+  JSONBIN_API_KEY: '$10$HkMcS2.As0svngv1BJA5lO8ayTSKbAMcciQr2z48M0X6MmmP1A8Au',
+
+  // ── EmailJS (optional — for email notifications) ─────
+  // Get these from emailjs.com after connecting your Outlook account
+  EMAILJS_SERVICE_ID:  'service_az864x8',
+  EMAILJS_TEMPLATE_ID: 'template_wo5rzca',
+  EMAILJS_PUBLIC_KEY:  'BwR-gwPrmi_TwgaCS',
+
+  // ── Board settings ───────────────────────────────────
+  BOARD_TITLE:       'Discussion Board',
+  COURSE_NAME:       'test',
+  INSTRUCTOR_EMAIL:  'instructor@yourorganisation.com',
+  INSTRUCTOR_PIN:    '1234',    // ← Change this to your chosen PIN
+  BOARD_URL:         '',        // ← Paste your hosted board URL here (for email links)
+
+  // ── Set to false once JSONBin is connected ───────────
+  DEMO_MODE: false
+};
+
+/* ════════════════════════════════════════════════════════
+   DEMO DATA — shown when DEMO_MODE is true
+════════════════════════════════════════════════════════ */
+const DEMO_DATA = {
+  posts: [
+    {
+      id: 'd1',
+      name: 'Marcus Chen',
+      content: 'Really useful module — the content on chain block sizing finally cleared up something I\'d been unsure about. When a load sits right on the capacity boundary (e.g. exactly 1T), should we always recommend stepping up to the next size, or is there any flexibility?',
+      timestamp: new Date(Date.now() - 7200000).toISOString(),
+      replies: [
+        {
+          id: 'r1',
+          name: 'Course Instructor',
+          content: 'Great question Marcus. Always step up — there is no flexibility at the boundary. The rated capacity is the maximum, not a target. You need margin for any dynamic loading during the lift. If the load is exactly 1T, recommend a 1.5T or 2T block.',
+          timestamp: new Date(Date.now() - 5400000).toISOString(),
+          isInstructor: true
+        }
+      ]
+    },
+    {
+      id: 'd2',
+      name: 'Priya Sharma',
+      content: 'The section on synthetic sling chemical contamination was really eye-opening. I had no idea that marker pen could compromise the fibres without any visible damage on the surface. Has anyone had a real situation where this came up on site?',
+      timestamp: new Date(Date.now() - 18000000).toISOString(),
+      replies: [
+        {
+          id: 'r2',
+          name: 'James K.',
+          content: 'Yes — we had a site where the team was labelling lift order numbers on slings with permanent marker. They had no idea it was an issue. All replaced now but it was a wake-up call for the whole team.',
+          timestamp: new Date(Date.now() - 14400000).toISOString(),
+          isInstructor: false
+        }
+      ]
+    },
+    {
+      id: 'd3',
+      name: 'Tom Nguyen',
+      content: 'How do you handle it when a customer insists their block is fine even though you can clearly see visible issues with the chain? Had a difficult trade counter conversation this week about a block with elongated links and missing safety catches.',
+      timestamp: new Date(Date.now() - 86400000).toISOString(),
+      replies: []
+    }
+  ]
+};
+
+/* ════════════════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════════════════ */
+let allPosts        = [];
+let isInstructor    = false;
+let isLoading       = false;
+let openReplyId     = null;
+let autoRefreshTimer = null;
+
+/* ════════════════════════════════════════════════════════
+   INIT
+════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  // Apply config
+  document.getElementById('boardTitle').textContent    = CONFIG.BOARD_TITLE;
+  document.getElementById('boardSubtitle').textContent = CONFIG.COURSE_NAME;
+
+  // Demo banner
+  if (CONFIG.DEMO_MODE) {
+    document.getElementById('demoBanner').style.display = 'flex';
+  }
+
+  // Init EmailJS
+  if (CONFIG.EMAILJS_PUBLIC_KEY && !CONFIG.EMAILJS_PUBLIC_KEY.includes('YOUR_')) {
+    emailjs.init(CONFIG.EMAILJS_PUBLIC_KEY);
+  }
+
+  // Restore saved name
+  const saved = localStorage.getItem('db_username');
+  if (saved) document.getElementById('nameInput').value = saved;
+
+  // Wire up form inputs
+  document.getElementById('nameInput').addEventListener('input', validateForm);
+  document.getElementById('postInput').addEventListener('input', () => {
+    validateForm();
+    updateCharCount();
+  });
+
+  // PIN modal — confirm on Enter
+  document.getElementById('pinInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') verifyPin();
+  });
+
+  // Load posts
+  loadPosts();
+
+  // Auto-refresh every 60 seconds
+  autoRefreshTimer = setInterval(loadPosts, 60000);
+});
+
+/* ════════════════════════════════════════════════════════
+   FORM HELPERS
+════════════════════════════════════════════════════════ */
+function validateForm() {
+  const name    = document.getElementById('nameInput').value.trim();
+  const content = document.getElementById('postInput').value.trim();
+  document.getElementById('submitBtn').disabled = !(name && content);
+}
+
+function updateCharCount() {
+  const len = document.getElementById('postInput').value.length;
+  const el  = document.getElementById('charCount');
+  el.textContent  = `${len} / 1000`;
+  el.className    = 'char-count' + (len > 900 ? ' warn' : '');
+}
+
+/* ════════════════════════════════════════════════════════
+   JSONBIN API
+════════════════════════════════════════════════════════ */
+const BIN_URL  = () => `https://api.jsonbin.io/v3/b/${CONFIG.JSONBIN_BIN_ID}`;
+const BIN_HDRS = () => ({
+  'Content-Type': 'application/json',
+  'X-Master-Key': CONFIG.JSONBIN_API_KEY
+});
+
+async function fetchData() {
+  const res  = await fetch(`${BIN_URL()}/latest`, { headers: BIN_HDRS() });
+  if (!res.ok) throw new Error(`JSONBin error ${res.status}`);
+  const json = await res.json();
+  return json.record || { posts: [] };
+}
+
+async function saveData(data) {
+  const res = await fetch(BIN_URL(), {
+    method:  'PUT',
+    headers: BIN_HDRS(),
+    body:    JSON.stringify(data)
+  });
+  if (!res.ok) throw new Error(`JSONBin save error ${res.status}`);
+}
+
+/* ════════════════════════════════════════════════════════
+   LOAD POSTS
+════════════════════════════════════════════════════════ */
+async function loadPosts() {
+  if (isLoading) return;
+  isLoading = true;
+
+  const btn = document.getElementById('refreshBtn');
+  btn.querySelector('svg').style.animation = 'spin .7s linear infinite';
+
+  try {
+    if (CONFIG.DEMO_MODE || CONFIG.JSONBIN_BIN_ID.includes('YOUR_')) {
+      allPosts = DEMO_DATA.posts;
+    } else {
+      const data = await fetchData();
+      allPosts   = (data.posts || []).slice().reverse(); // newest first
+    }
+    renderPosts();
+  } catch (err) {
+    renderError('Could not load posts. Please check your JSONBin connection.');
+    console.error(err);
+  } finally {
+    isLoading = false;
+    btn.querySelector('svg').style.animation = '';
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   SUBMIT POST
+════════════════════════════════════════════════════════ */
+async function submitPost() {
+  const name    = document.getElementById('nameInput').value.trim();
+  const content = document.getElementById('postInput').value.trim();
+  if (!name || !content) return;
+
+  localStorage.setItem('db_username', name);
+
+  const btn       = document.getElementById('submitBtn');
+  btn.disabled    = true;
+  btn.textContent = 'Posting…';
+
+  const newPost = {
+    id:          crypto.randomUUID(),
+    name:        isInstructor ? name + ' (Instructor)' : name,
+    content,
+    timestamp:   new Date().toISOString(),
+    isInstructor,
+    replies:     []
+  };
+
+  try {
+    if (!CONFIG.DEMO_MODE && !CONFIG.JSONBIN_BIN_ID.includes('YOUR_')) {
+      const data  = await fetchData();
+      const posts = data.posts || [];
+      posts.push(newPost);
+      await saveData({ posts });
+    } else {
+      DEMO_DATA.posts.unshift(newPost);
+    }
+
+    // Send email notification
+    if (!isInstructor) sendEmailNotification(name, content);
+
+    document.getElementById('postInput').value = '';
+    updateCharCount();
+    showToast('Post submitted! ✓', 'success');
+    await loadPosts();
+  } catch (err) {
+    showToast('Could not submit post — please try again.', 'error');
+    console.error(err);
+  } finally {
+    btn.disabled    = false;
+    btn.innerHTML   = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Post';
+    validateForm();
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   SUBMIT REPLY
+════════════════════════════════════════════════════════ */
+async function submitReply(postId) {
+  const nameEl    = document.getElementById('nameInput');
+  const contentEl = document.getElementById(`reply-input-${postId}`);
+  const submitEl  = document.getElementById(`reply-submit-${postId}`);
+  const name      = nameEl.value.trim();
+  const content   = contentEl.value.trim();
+  if (!name || !content) return;
+
+  localStorage.setItem('db_username', name);
+  submitEl.disabled    = true;
+  submitEl.textContent = 'Posting…';
+
+  const newReply = {
+    id:          crypto.randomUUID(),
+    name:        isInstructor ? name + ' (Instructor)' : name,
+    content,
+    timestamp:   new Date().toISOString(),
+    isInstructor
+  };
+
+  try {
+    if (!CONFIG.DEMO_MODE && !CONFIG.JSONBIN_BIN_ID.includes('YOUR_')) {
+      const data  = await fetchData();
+      const posts = data.posts || [];
+      const post  = posts.find(p => p.id === postId);
+      if (post) {
+        if (!post.replies) post.replies = [];
+        post.replies.push(newReply);
+        await saveData({ posts });
+      }
+    } else {
+      const post = DEMO_DATA.posts.find(p => p.id === postId);
+      if (post) {
+        if (!post.replies) post.replies = [];
+        post.replies.push(newReply);
+      }
+    }
+
+    contentEl.value = '';
+    openReplyId     = null;
+    showToast('Reply posted! ✓', 'success');
+    await loadPosts();
+  } catch (err) {
+    showToast('Could not submit reply — please try again.', 'error');
+    console.error(err);
+  } finally {
+    submitEl.disabled    = false;
+    submitEl.textContent = 'Reply';
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   EMAIL NOTIFICATION (EmailJS)
+════════════════════════════════════════════════════════ */
+function sendEmailNotification(name, content) {
+  if (
+    !CONFIG.EMAILJS_SERVICE_ID.includes('YOUR_') &&
+    !CONFIG.EMAILJS_TEMPLATE_ID.includes('YOUR_')
+  ) {
+    emailjs.send(CONFIG.EMAILJS_SERVICE_ID, CONFIG.EMAILJS_TEMPLATE_ID, {
+      to_email:    CONFIG.INSTRUCTOR_EMAIL,
+      from_name:   name,
+      course_name: CONFIG.COURSE_NAME,
+      post_content: content,
+      board_url:   CONFIG.BOARD_URL || window.location.href,
+      post_time:   new Date().toLocaleString()
+    }).catch(err => console.warn('EmailJS error:', err));
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   INSTRUCTOR PIN
+════════════════════════════════════════════════════════ */
+function openPinModal() {
+  if (isInstructor) {
+    // Toggle off
+    isInstructor = false;
+    document.getElementById('instructorBtn').classList.remove('active');
+    document.getElementById('instructorBtn').innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Instructor Mode';
+    document.getElementById('instructorPill').style.display = 'none';
+    return;
+  }
+  document.getElementById('pinInput').value = '';
+  document.getElementById('pinError').style.display = 'none';
+  document.getElementById('pinModal').style.display = 'flex';
+  setTimeout(() => document.getElementById('pinInput').focus(), 100);
+}
+
+function closePinModal() {
+  document.getElementById('pinModal').style.display = 'none';
+}
+
+function clearPinError() {
+  document.getElementById('pinError').style.display = 'none';
+  document.getElementById('pinInput').classList.remove('shake');
+}
+
+function verifyPin() {
+  const entered = document.getElementById('pinInput').value;
+  if (entered === CONFIG.INSTRUCTOR_PIN) {
+    isInstructor = true;
+    closePinModal();
+    const btn = document.getElementById('instructorBtn');
+    btn.classList.add('active');
+    btn.innerHTML = '🏫 Instructor Mode Active — click to exit';
+    document.getElementById('instructorPill').style.display = 'flex';
+    showToast('Instructor mode active', 'success');
+  } else {
+    document.getElementById('pinError').style.display = 'block';
+    const pi = document.getElementById('pinInput');
+    pi.classList.remove('shake');
+    void pi.offsetWidth;
+    pi.classList.add('shake');
+    pi.value = '';
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   TOGGLE REPLY FORM
+════════════════════════════════════════════════════════ */
+function toggleReply(postId) {
+  openReplyId = openReplyId === postId ? null : postId;
+  renderPosts();
+  if (openReplyId) {
+    setTimeout(() => {
+      const el = document.getElementById(`reply-input-${postId}`);
+      if (el) el.focus();
+    }, 50);
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   RENDER
+════════════════════════════════════════════════════════ */
+function renderPosts() {
+  const container = document.getElementById('postsContainer');
+  const count     = document.getElementById('postsCount');
+
+  if (!allPosts.length) {
+    count.textContent = 'No posts yet';
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">💬</div>
+        <p>No posts yet — be the first to share a thought or ask a question.</p>
+      </div>`;
+    return;
+  }
+
+  count.textContent = `${allPosts.length} post${allPosts.length !== 1 ? 's' : ''}`;
+
+  container.innerHTML = allPosts.map(post => {
+    const isInst       = post.isInstructor;
+    const initials     = getInitials(post.name);
+    const replyCount   = (post.replies || []).length;
+    const showReplies  = replyCount > 0 || openReplyId === post.id;
+
+    const repliesHTML = (post.replies || []).map(r => `
+      <div class="reply-item">
+        <div class="reply-avatar ${r.isInstructor ? 'inst' : ''}">${getInitials(r.name)}</div>
+        <div class="reply-body">
+          <div class="reply-header">
+            <span class="reply-name">${esc(r.name)}</span>
+            ${r.isInstructor ? '<span class="inst-badge">INSTRUCTOR</span>' : ''}
+            <span class="reply-time">${formatTime(r.timestamp)}</span>
+          </div>
+          <div class="reply-content">${esc(r.content)}</div>
+        </div>
+      </div>`).join('');
+
+    const replyFormHTML = openReplyId === post.id ? `
+      <div class="reply-form-wrap">
+        <div class="reply-form-inner">
+          <textarea class="reply-input" id="reply-input-${post.id}" placeholder="Write a reply…" rows="3"></textarea>
+          <button class="reply-submit" id="reply-submit-${post.id}" onclick="submitReply('${post.id}')">Reply</button>
+        </div>
+        <button class="reply-cancel" onclick="toggleReply('${post.id}')">Cancel</button>
+      </div>` : '';
+
+    return `
+    <div class="post-card">
+      <div class="post-main">
+        <div class="post-header">
+          <div class="avatar ${isInst ? 'inst' : ''}">${initials}</div>
+          <div class="post-meta">
+            <div class="post-name">${esc(post.name)}${isInst ? ' <span style="font-size:11px;background:var(--amber);color:#1C1917;padding:1px 7px;border-radius:100px;font-weight:700;vertical-align:middle;margin-left:4px">INSTRUCTOR</span>' : ''}</div>
+            <div class="post-time">${formatTime(post.timestamp)}</div>
+          </div>
+        </div>
+        <div class="post-content">${esc(post.content)}</div>
+      </div>
+      <div class="post-actions">
+        <button class="action-btn" onclick="toggleReply('${post.id}')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          ${openReplyId === post.id ? 'Cancel reply' : 'Reply'}
+        </button>
+        ${replyCount ? `<span class="reply-count">${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}</span>` : ''}
+      </div>
+      ${showReplies ? `<div class="replies-wrap">${repliesHTML}${replyFormHTML}</div>` : (openReplyId === post.id ? `<div class="replies-wrap">${replyFormHTML}</div>` : '')}
+    </div>`;
+  }).join('');
+}
+
+function renderError(msg) {
+  document.getElementById('postsContainer').innerHTML =
+    `<div class="error-card">⚠ ${msg}</div>`;
+}
+
+/* ════════════════════════════════════════════════════════
+   UTILITIES
+════════════════════════════════════════════════════════ */
+function esc(str) {
+  return String(str || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+    .replace(/\n/g,'<br>');
+}
+
+function getInitials(name) {
+  return (name || '?').split(' ')
+    .map(w => w[0]).join('').toUpperCase().slice(0, 2);
+}
+
+function formatTime(ts) {
+  const diff = (Date.now() - new Date(ts)) / 1000;
+  if (diff < 60)   return 'Just now';
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+  if (diff < 604800) return `${Math.floor(diff/86400)}d ago`;
+  return new Date(ts).toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+}
+
+function showToast(msg, type = '') {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+</script>
+</body>
+</html>
